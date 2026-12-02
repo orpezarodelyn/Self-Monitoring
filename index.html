@@ -12,9 +12,9 @@ header strong{font-weight:700;color:#223755}
 main{width:100%;max-width:1120px;margin:auto;padding:22px 18px 56px}
 #app{min-width:0}
 section,details{min-width:0;background:#fff;border:1px solid var(--border);border-radius:9px;padding:16px 18px;margin:12px 0;box-shadow:none}
-#app>section:first-child{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;background:#fff}
-#app>section:first-child strong{font-weight:700}
-#app>section:first-child button{margin-left:auto}
+#app>section:first-child:not(.loginPanel){display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 16px;background:#fff}
+#app>section:first-child:not(.loginPanel) strong{font-weight:700}
+#app>section:first-child:not(.loginPanel)>button{margin-left:auto}
 section.dashboard{background:var(--white);border-color:var(--border)}
 section.dashboard h1,.student-dashboard h1{font-size:22px;font-weight:700;letter-spacing:-.025em;margin:0 0 3px;line-height:1.3}
 h1{font-size:22px;line-height:1.3}
@@ -170,20 +170,30 @@ tbody tr:nth-child(even){background:#fcfdff}
 /* School photo backdrop: softly blurred, half-opacity, readable overlaid UI. */
 body{position:relative;min-height:100vh;background:#f5f7fb;isolation:isolate}
 body::before{
-  content:"";position:fixed;inset:-18px;pointer-events:none;z-index:-2;
+  content:"";position:fixed;inset:-18px;pointer-events:none;z-index:0;
   background-image:url("./school-background.jpg");
   background-size:cover;background-position:center center;background-repeat:no-repeat;
   filter:blur(9px);opacity:.5;
 }
 body::after{
-  content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
-  background:rgba(255,255,255,.22);
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:rgba(255,255,255,.34);
 }
-header,main{position:relative}
+header,main{position:relative;z-index:1}
 header{background:rgba(255,255,255,.96)}
 section,details{background:rgba(255,255,255,.96)}
 section.dashboard,.subject-card,.mobile-score-row{background:rgba(255,255,255,.97)}
 @media(max-width:700px){
   body::before{background-position:43% center;filter:blur(8px)}
 }
-</style><header><strong>ScoreTrack</strong> · Score monitoring</header><main><p id="notice"></p><div id="app"></div><p id="message" role="status"></p></main><script type="module" src="app.js?v=unified-minimal-6"></script></html>
+
+/* Login content must stack vertically; only signed-in account header is a row. */
+#app>.loginPanel{display:block!important;max-width:440px;width:100%;margin:46px auto 0;padding:24px;background:rgba(255,255,255,.94)}
+.loginPanel h2{margin:0 0 8px;font-size:23px;line-height:1.3}
+.loginPanel p{margin:9px 0 16px;line-height:1.5}
+.loginPanel form{display:block;width:100%;margin:0}
+.loginPanel form label{display:block;width:100%;margin:11px 0;font-weight:600}
+.loginPanel form input{display:block;width:100%;margin-top:5px}
+.loginPanel form button{margin:10px 0 0;min-width:100px}
+@media(max-width:700px){#app>.loginPanel{margin:25px auto 0;padding:19px}}
+</style><header><strong>ScoreTrack</strong> · Score monitoring</header><main><p id="notice"></p><div id="app"></div><p id="message" role="status"></p></main><script type="module" src="app.js?v=login-layout-fix-7"></script></html>

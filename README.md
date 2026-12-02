@@ -22,3 +22,6 @@ Edit names without changing document IDs. Linked display names in assignments an
 
 ## Beginner-friendly class masterlist update
 Teachers can search only assigned sections and subjects, see the section masterlist, enter scores beside students, save an entire class at once, review records by category, correct mistakes, and export CSV. Teachers may register a student in an assigned section using a temporary login. Student accounts must not be duplicated by multiple teachers. This remains a prototype: Firestore rules must be republished and access tested with fake students before storing real records. Registration through Firebase Email/Password is not an atomic Auth+Firestore operation, so failed profiles require manual admin cleanup. Only use the free Spark plan quotas.
+
+## December 2026 interface redesign
+The teacher dashboard now shows clickable class cards. Open a class to see a spreadsheet-style student masterlist, save scores in a batch, review existing scores by category, correct/delete records, register students in the assigned section, or export CSV. Student view groups scores by subject and category. No grades are computed. The code was syntax checked, but security rules and live access have not been tested end-to-end; use fictional information until they pass.

@@ -42,3 +42,7 @@ The administrator adds section masterlists using lines in the format `Student ID
 
 ## Temporary student passwords
 When Administrator clicks Create login, the system generates an easier-to-recognize temporary password in the format `SURNAME-XXXXXXXX` (eight randomly generated uppercase letters/digits). For example `SANTOS-K7M2P9Q4`. It deliberately does **not** use the student's ID digits because those can be guessed. Administrator should share the password privately and have the student change it using Firebase password-reset procedures. Older accounts keep their existing passwords; this only applies to newly created logins.
+
+
+## Latest student password process
+Students do not need to remember a randomly generated password or use the predictable last digits of their student ID. The administrator enters a student email under Create login, and the website sends a Firebase password-setup/reset email so the student can choose a personal password. The student can also click Set or reset password on the login page. A randomly created credential is used internally but is never shown or shared. Existing accounts retain their current passwords until reset. This workflow requires Firebase Email/Password Auth and working email delivery; test with fictional accounts. The Auth and Firestore operations are not atomic, and security tests are still required.

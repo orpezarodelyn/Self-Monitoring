@@ -49,4 +49,22 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px soli
  .master-sheet td:nth-child(3){min-width:100px}
  .score-cell{width:80px!important}
 }
+
+/* Mobile score-entry cards: no hidden/tiny table inputs on phones */
+.mobile-score-cards{display:none}
+@media(max-width:700px){
+  #sheetArea .spreadsheet{display:none}
+  #sheetArea .sheet-help{display:block}
+  .mobile-score-cards{display:flex;flex-direction:column;gap:9px;margin:12px 0}
+  .mobile-score-row{display:grid;grid-template-columns:minmax(0,1fr) 104px;align-items:center;gap:12px;padding:11px 13px;background:#fff;border:1px solid #d7e2f2;border-radius:12px;min-height:78px}
+  .mobile-student{min-width:0;overflow-wrap:anywhere}
+  .mobile-student strong{display:block;font-size:15px;line-height:1.3}
+  .mobile-student small{display:block;color:#64748b;margin-top:5px;font-size:12px}
+  .mobile-score-label{display:block;margin:0;text-align:center;font-size:12px;font-weight:650;color:#526681}
+  .mobile-score-input{display:block!important;position:relative!important;z-index:1;width:100%!important;min-width:0!important;height:48px!important;min-height:48px!important;padding:9px!important;margin:4px 0 0!important;border:2px solid #a7b9db!important;border-radius:9px!important;font-size:18px!important;text-align:center;background:white!important;pointer-events:auto!important;touch-action:auto!important;-webkit-appearance:none;appearance:textfield}
+  .mobile-score-input:focus{border-color:#295bc5!important;background:#f7faff!important;outline:2px solid #8aabf4;outline-offset:1px}
+  .mobile-score-input::-webkit-inner-spin-button,.mobile-score-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+  #saveAll{width:100%;min-height:50px;font-weight:750}
+}
+@media(max-width:360px){.mobile-score-row{grid-template-columns:minmax(0,1fr) 92px;padding:10px;gap:8px}}
 </style><header><strong>ScoreTrack</strong> · Score monitoring</header><main><p id="notice"></p><div id="app"></div><p id="message" role="status"></p></main><script type="module" src="app.js"></script></html>

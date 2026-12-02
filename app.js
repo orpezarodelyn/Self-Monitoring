@@ -1,5 +1,5 @@
 import {initializeApp,deleteApp} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js';
-import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged,sendPasswordResetEmail} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
+import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,onAuthStateChanged,updatePassword} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js';
 import {getFirestore,collection,doc,getDoc,getDocs,setDoc,addDoc,deleteDoc,query,where,serverTimestamp,writeBatch,updateDoc} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 import {firebaseConfig} from './config.js';
 const app=document.querySelector('#app'), msg=document.querySelector('#message'), cats=['Activities','Quiz','Summative Test','Exam'];
@@ -29,26 +29,28 @@ function bindMasterlist(users,sections){
  function render(){out.innerHTML='<h3>Masterlist ('+members().length+')</h3><div class="scroll"><table><thead><tr><th>No.</th><th>Student ID</th><th>Name</th><th>Account</th><th>Action</th></tr></thead><tbody>'+members().map((s,n)=>'<tr><td>'+(n+1)+'</td><td>'+esc(s.studentId||'—')+'</td><td>'+esc(s.name)+'</td><td>'+(s.rosterOnly?'Not linked':'Registered')+'</td><td><button data-rename="'+esc(s.id)+'">Edit</button> '+(s.rosterOnly?'<button data-remove="'+esc(s.id)+'">Remove</button> <button data-connect="'+esc(s.id)+'">Create login</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
  out.querySelectorAll('[data-rename]').forEach(b=>b.onclick=async()=>{const s=members().find(x=>x.id===b.dataset.rename),name=prompt('Correct student name:',s.name)?.trim();if(!name)return;try{const scores=await list('scores',where('studentId','==',s.id));if(scores.length>400)throw Error('Too many scores for one change');const batch=writeBatch(db);batch.update(doc(db,'users',s.id),{name});scores.forEach(r=>batch.update(doc(db,'scores',r.id),{studentName:name}));await batch.commit();await admin();msg.textContent='Name corrected.';}catch(e){msg.textContent=e.message;}});
  out.querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{const s=members().find(x=>x.id===b.dataset.remove);try{if((await list('scores',where('studentId','==',s.id))).length)throw Error('This student has scores and cannot be removed.');if(!confirm('Remove this name from the masterlist?'))return;await deleteDoc(doc(db,'users',s.id));await admin();msg.textContent='Student removed.';}catch(e){msg.textContent=e.message;}});
- out.querySelectorAll('[data-connect]').forEach(b=>b.onclick=async()=>{
-const s=members().find(x=>x.id===b.dataset.connect),email=prompt('Student email for password setup link:');
-if(!email)return;
-if(!confirm('Create a login for '+s.name+' and email a link to choose their own password?'))return;
-const abc='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
-const bytes=new Uint32Array(24);crypto.getRandomValues(bytes);
-const hidden=Array.from(bytes,x=>abc[x%abc.length]).join('');
-const secondary=initializeApp(firebaseConfig,'student-link-'+crypto.randomUUID());
-try{
-const reg=getAuth(secondary),result=await createUserWithEmailAndPassword(reg,email.trim(),hidden);
-try{
-await put('users',result.user.uid,{name:s.name,role:'student',sectionId:s.sectionId,rosterId:s.id,studentId:s.studentId||'',active:true});
-await updateDoc(doc(db,'users',s.id),{linkedUid:result.user.uid});
-}catch(e){throw Error('Account created but linking failed. Give the administrator UID '+result.user.uid+'. '+e.message);}
-try{
-await sendPasswordResetEmail(reg,email.trim());await admin();
-msg.textContent='Account linked. Setup email sent to '+email.trim()+'. Student chooses a personal password.';
-}catch(e){await admin();msg.textContent='Account linked but setup email could not be sent: '+e.message+'. Student can use Set or reset password on the login screen.';}
-await signOut(reg);
-}catch(e){msg.textContent=e.message;}finally{await deleteApp(secondary);}
+ out.querySelectorAll('[data-connect]').forEach(b=>b.onclick=()=>{
+ const student=members().find(x=>x.id===b.dataset.connect);
+ if(!student.studentId){msg.textContent='Add a student ID before creating a login.';return;}
+ const row=b.closest('td');
+ if(row.querySelector('.accountSetup')){row.querySelector('.accountSetup').remove();return;}
+ const formEl=document.createElement('form');formEl.className='accountSetup';
+ formEl.innerHTML='<label>Temporary password (12 or more characters)<input type="password" minlength="12" autocomplete="new-password" required placeholder="Use a memorable phrase"></label><button type="submit">Create student login</button> <button type="button" data-cancel>Cancel</button>';
+ row.append(formEl);formEl.querySelector('[data-cancel]').onclick=()=>formEl.remove();
+ formEl.onsubmit=async e=>{
+ e.preventDefault();const password=formEl.querySelector('input').value;
+ if(password.length<12){msg.textContent='Use at least 12 characters.';return;}
+ const email='student-'+student.studentId.toLowerCase()+'@self-monitoring-a46d1.firebaseapp.com';
+ const submit=formEl.querySelector('[type="submit"]');submit.disabled=true;
+ const secondary=initializeApp(firebaseConfig,'student-link-'+crypto.randomUUID());
+ try{
+  const reg=getAuth(secondary),result=await createUserWithEmailAndPassword(reg,email,password);
+  try{const batch=writeBatch(db);batch.set(doc(db,'users',result.user.uid),{name:student.name,role:'student',sectionId:student.sectionId,rosterId:student.id,studentId:student.studentId,active:true});batch.update(doc(db,'users',student.id),{linkedUid:result.user.uid});await batch.commit();}
+  catch(err){throw Error('Login created but profile linking failed. Give administrator UID '+result.user.uid+'. '+err.message);}
+  await signOut(reg);await admin();msg.textContent='Account created. Student ID: '+student.studentId+'. Give the password privately to the student.';
+ }catch(err){msg.textContent=err.message;submit.disabled=false;}
+ finally{formEl.querySelector('input').value='';await deleteApp(secondary);}
+ };
 });
  }
  render();
@@ -177,6 +179,13 @@ async function student(){
  (ids.length?ids.map(id=>{const sr=rows.filter(r=>r.subjectId===id);return '<details class="subject-card"><summary>'+esc(sr[0].subjectName)+' <span>View scores</span></summary><div>'+cats.map(c=>'<details class="records"><summary>'+esc(c)+' ('+sr.filter(r=>r.category===c).length+')</summary>'+records(sr.filter(r=>r.category===c))+'</details>').join('')+'</div></details>';}).join(''):'<p class="hint">No score records yet. Your teacher will add them.</p>')+
  '<button type="button" id="exportStudent">Export my scores to Excel (CSV)</button></section>';
  logout();document.querySelector('#exportStudent').onclick=()=>csv(rows);
+const changeBox=document.createElement('details');changeBox.className='passwordSettings';
+changeBox.innerHTML='<summary>Change my password</summary><form id="studentPasswordForm"><label>New password (12+ characters)<input type="password" name="newPassword" minlength="12" autocomplete="new-password" required></label><button>Save new password</button></form><small>For security, you may need to sign in again if your session is no longer recent.</small>';
+app.querySelector('.student-dashboard').append(changeBox);
+bind('studentPasswordForm',async d=>{if(d.newPassword.length<12)throw Error('Use 12 or more characters.');await updatePassword(user,d.newPassword);msg.textContent='Your password has been changed.';});
 }
-onAuthStateChanged(auth,async u=>{msg.textContent='';user=u;if(!u){app.innerHTML='<section><h2>Sign in</h2>'+form('login',field('email','Email','email')+field('password','Password','password'),'Sign in')+'<p><button type="button" id="forgotPassword">Set or reset password</button></p></section>';bind('login',d=>signInWithEmailAndPassword(auth,d.email,d.password));document.querySelector('#forgotPassword').onclick=async()=>{const email=prompt('Enter your registered email:');if(!email)return;try{await sendPasswordResetEmail(auth,email.trim());msg.textContent='Check the registered email for a link to choose your password.';}catch(e){msg.textContent=e.message;}};return;}try{profile=(await getDoc(doc(db,'users',u.uid))).data();if(!profile)throw Error('Ask your administrator to register your account profile.');if(profile.active===false)throw Error('Account deactivated. Contact your administrator.');await ({admin,teacher,student}[profile.role])();}catch(e){app.innerHTML='<button id="logout">Log out</button>';logout();msg.textContent=e.message;}});
+onAuthStateChanged(auth,async u=>{msg.textContent='';user=u;if(!u){
+app.innerHTML='<section class="loginPanel"><h2>Welcome to ScoreTrack</h2><p>Students: use Student ID. Teachers and administrators: use email.</p>'+form('login',field('identifier','Student ID or Email','text')+field('password','Password','password'),'Sign in')+'<p><small>No Gmail is needed for student logins. If you forget your password, contact the administrator.</small></p></section>';
+bind('login',d=>{const id=d.identifier.trim();if(!id)throw Error('Enter Student ID or email.');const email=id.includes('@')?id:('student-'+id.toLowerCase()+'@self-monitoring-a46d1.firebaseapp.com');return signInWithEmailAndPassword(auth,email,d.password);});
+return;}try{profile=(await getDoc(doc(db,'users',u.uid))).data();if(!profile)throw Error('Ask your administrator to register your account profile.');if(profile.active===false)throw Error('Account deactivated. Contact your administrator.');await ({admin,teacher,student}[profile.role])();}catch(e){app.innerHTML='<button id="logout">Log out</button>';logout();msg.textContent=e.message;}});
 }

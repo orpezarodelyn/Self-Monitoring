@@ -71,43 +71,70 @@ function bindManagement(data){
 
 
 async function teacher(){
-  const classes=(await list('assignments',where('teacherId','==',user.uid))).sort((a,b)=>a.sectionName.localeCompare(b.sectionName));
-  app.innerHTML=header()+'<section><h2>My Class Masterlist</h2><p>Find a section, select the subject and enter scores beside each student.</p><label>Search section or subject <input id="findSection" placeholder="Example: ICT-A"></label><label>Assigned section and subject <select id="pickClass"></select></label></section><div id="classView"></div>';
-  logout();
-  const picker=document.querySelector('#pickClass'),search=document.querySelector('#findSection'),view=document.querySelector('#classView');
-  function options(){const q=search.value.toLowerCase();picker.innerHTML='<option value="">Choose a class</option>'+classes.filter(a=>(a.sectionName+' '+a.subjectName).toLowerCase().includes(q)).map(a=>'<option value="'+esc(a.id)+'">'+esc(a.sectionName+' — '+a.subjectName)+'</option>').join('');view.innerHTML='';}
-  search.oninput=options;options();
-  picker.onchange=async()=>{const a=classes.find(x=>x.id===picker.value);if(!a){view.innerHTML='';return;}await load(a);};
-  async function load(a){
-    view.innerHTML='<section>Loading masterlist...</section>';msg.textContent='';
-    try{
-      const [ss,rr]=await Promise.all([list('users',where('role','==','student'),where('sectionId','==',a.sectionId)),list('scores',where('assignmentId','==',a.id),where('teacherId','==',user.uid))]);
-      if(picker.value!==a.id)return;
-      const students=ss.filter(active).sort((x,y)=>x.name.localeCompare(y.name));
-      let records=rr.slice(),draft=new Map(),activeCategory='Activities';
-      view.innerHTML='<section><h2>'+esc(a.sectionName)+' — Masterlist</h2><p>'+esc(a.subjectName)+' · '+students.length+' students</p>'+
-      '<details><summary>Register a new student</summary><p>Check the class list first. Students only need one account for all subjects.</p>'+form('newClassStudent',field('name','Full name')+field('email','Email','email')+field('password','Temporary password (12+ characters)','password'),'Register student')+'</details>'+
-      '<h3>Enter class scores</h3><div class="form-grid"><label>Category<select id="category">'+cats.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><label>Record title<input id="recordTitle" value="Activity 1" maxlength="100"></label><label>Highest possible score<input id="maxScore" type="number" min="1" step="any" value="20"></label><label>Date<input id="recordDate" type="date"></label></div>'+
-      '<p class="hint">Leave an empty score blank. Blank does not mean zero.</p><label>Search students<input id="findStudent" placeholder="Student name"></label><div class="scroll"><table><thead><tr><th>No.</th><th>Student name</th><th>Score</th></tr></thead><tbody id="scoreEntries"></tbody></table></div><p id="count"></p><button type="button" id="saveClass">Save class scores</button> <button type="button" id="exportClass">Export CSV</button>'+
-      '<h3>Previous records</h3><div id="history"></div></section>';
-      const get=id=>view.querySelector('#'+id);
-      get('recordDate').value=new Date().toISOString().slice(0,10);
-      function previous(){return records.filter(r=>r.category===get('category').value&&String(r.title||'').trim().toLowerCase()===get('recordTitle').value.trim().toLowerCase());}
-      function count(){get('count').textContent=[...draft.values()].filter(v=>v!=='').length+' / '+students.length+' scores entered';}
-      function renderRows(){const q=get('findStudent').value.toLowerCase();get('scoreEntries').innerHTML=students.filter(s=>s.name.toLowerCase().includes(q)).map(s=>'<tr><td>'+(students.indexOf(s)+1)+'</td><td>'+esc(s.name)+'</td><td><input class="scoreInput" type="number" step="any" min="0" data-id="'+esc(s.id)+'" aria-label="Score for '+esc(s.name)+'" placeholder="—" value="'+esc(draft.get(s.id)??'')+'"></td></tr>').join('')||'<tr><td colspan="3">No matching students</td></tr>';view.querySelectorAll('.scoreInput').forEach(el=>el.oninput=()=>{draft.set(el.dataset.id,el.value);count();});count();}
-      function fill(){draft=new Map(previous().map(r=>[r.studentId,String(r.score)]));let old=previous()[0];if(old){get('maxScore').value=old.total;get('recordDate').value=old.date||get('recordDate').value;}renderRows();}
-      function renderHistory(){get('history').innerHTML=cats.map(c=>{const x=records.filter(r=>r.category===c);return '<details '+(activeCategory===c?'open':'')+'><summary>'+esc(c)+' ('+x.length+')</summary>'+ (x.length?'<div class="scroll"><table><thead><tr><th>Record</th><th>Student</th><th>Score</th><th>Actions</th></tr></thead><tbody>'+x.map(r=>'<tr><td>'+esc(r.title)+'</td><td>'+esc(r.studentName)+'</td><td>'+esc(r.score)+'/'+esc(r.total)+'</td><td><button type="button" class="editScore" data-id="'+esc(r.id)+'">Edit</button> <button type="button" class="deleteScore" data-id="'+esc(r.id)+'">Delete</button></td></tr>').join('')+'</tbody></table></div>':'<p>No scores yet</p>')+'</details>';}).join('');
-        view.querySelectorAll('#history details').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)activeCategory=d.querySelector('summary').textContent.split(' (')[0];}));
-        view.querySelectorAll('.editScore').forEach(b=>b.onclick=async()=>{const r=records.find(x=>x.id===b.dataset.id),input=prompt('New score for '+r.studentName+' out of '+r.total,String(r.score));if(input===null)return;const n=Number(input);if(input.trim()===''||!Number.isFinite(n)||n<0||n>Number(r.total)){msg.textContent='Enter a valid score.';return;}try{await updateDoc(doc(db,'scores',r.id),{score:n});r.score=n;fill();renderHistory();msg.textContent='Score corrected.';}catch(e){msg.textContent=e.message;}});
-        view.querySelectorAll('.deleteScore').forEach(b=>b.onclick=async()=>{const r=records.find(x=>x.id===b.dataset.id);if(!confirm('Delete '+r.studentName+' — '+r.title+'?'))return;try{await deleteDoc(doc(db,'scores',r.id));records=records.filter(x=>x.id!==r.id);fill();renderHistory();msg.textContent='Score deleted.';}catch(e){msg.textContent=e.message;}});
-      }
-      get('category').onchange=fill;get('recordTitle').onchange=fill;get('findStudent').oninput=renderRows;
-      get('exportClass').onclick=()=>csv(records);
-      get('saveClass').onclick=async()=>{const title=get('recordTitle').value.trim(),total=Number(get('maxScore').value),date=get('recordDate').value;const entries=[...draft].filter(([,v])=>v.trim()!=='');if(!title||!(total>0)||!date||!entries.length){msg.textContent='Enter the record name, highest score, date and at least one student score.';return;}if(entries.length>400){msg.textContent='Please save no more than 400 scores at once.';return;}if(entries.some(([,v])=>!Number.isFinite(Number(v))||Number(v)<0||Number(v)>total)){msg.textContent='Scores must be between 0 and '+total+'.';return;}const old=new Map(previous().map(r=>[r.studentId,r])),batch=writeBatch(db);for(const [uid,value] of entries){const s=students.find(x=>x.id===uid);if(!s)continue;const existing=old.get(uid);if(existing)batch.update(doc(db,'scores',existing.id),{score:Number(value),total,date});else batch.set(doc(collection(db,'scores')),{studentId:uid,studentName:s.name,teacherId:user.uid,assignmentId:a.id,subjectId:a.subjectId,subjectName:a.subjectName,sectionId:a.sectionId,title,category:get('category').value,score:Number(value),total,date});}const button=get('saveClass');button.disabled=true;try{await batch.commit();msg.textContent=entries.length+' student score(s) saved.';await load(a);}catch(e){msg.textContent=e.message;}finally{button.disabled=false;}};
-      bind('newClassStudent',async d=>{if(d.password.length<12)throw Error('Use at least 12 characters for the temporary password.');if(students.some(s=>s.name.toLowerCase()===d.name.trim().toLowerCase()))throw Error('A student with this name is already registered.');const secondary=initializeApp(firebaseConfig,'signup-'+Math.random().toString(36).slice(2));try{const tmp=getAuth(secondary);const account=await createUserWithEmailAndPassword(tmp,d.email.trim(),d.password);try{await put('users',account.user.uid,{name:d.name.trim(),role:'student',sectionId:a.sectionId});}catch(e){throw Error('Login created, but profile failed. Give the administrator this UID: '+account.user.uid);}await signOut(tmp);}finally{await deleteApp(secondary);}msg.textContent='Student created.';await load(a);});
-      fill();renderHistory();
-    }catch(e){view.innerHTML='<section>Could not load class: '+esc(e.message)+'</section>';}
+ const classes=(await list('assignments',where('teacherId','==',user.uid))).sort((a,b)=>a.sectionName.localeCompare(b.sectionName));
+ app.innerHTML=header()+'<section class="dashboard"><h1>Teacher Dashboard</h1><p>Choose your class to open its spreadsheet-like masterlist.</p><div class="class-grid">'+classes.map(a=>'<button class="class-card" data-open="'+esc(a.id)+'"><b>'+esc(a.sectionName)+'</b><small>'+esc(a.subjectName)+'</small><span>Open masterlist →</span></button>').join('')+(classes.length?'':'<p>No classes assigned. Ask your administrator to assign you a subject and section.</p>')+'</div></section><section id="classView" hidden></section>';
+ logout();
+ const view=document.querySelector('#classView');let current=null,students=[],records=[],draft={},cat='Activities',title='Activity 1',maximum='20',date=new Date().toLocaleDateString('en-CA');
+ app.querySelectorAll('[data-open]').forEach(b=>b.onclick=async()=>{current=classes.find(x=>x.id===b.dataset.open);view.hidden=false;await load();view.scrollIntoView({behavior:'smooth',block:'start'});});
+ async function load(){
+  view.innerHTML='<p>Loading class...</p>';msg.textContent='';
+  try{
+   [students,records]=await Promise.all([list('users',where('role','==','student'),where('sectionId','==',current.sectionId)),list('scores',where('assignmentId','==',current.id),where('teacherId','==',user.uid))]);
+   students=students.filter(active).sort((a,b)=>a.name.localeCompare(b.name));
+   render();
+  }catch(e){view.textContent=e.message;}
+ }
+ const previous=()=>records.filter(r=>r.category===cat&&String(r.title||'').trim().toLowerCase()===title.trim().toLowerCase());
+ function render(){
+  view.innerHTML='<div class="section-heading"><div><h2>'+esc(current.sectionName)+' — '+esc(current.subjectName)+'</h2><p>'+students.length+' students · Class Masterlist</p></div><button id="backClasses">Back to classes</button></div>'+
+   '<div class="tabs"><button data-tab="scores">Enter Scores</button><button data-tab="history">Previous Records</button><button data-tab="register">Register Student</button></div><div id="tabContent"></div>';
+  document.querySelector('#backClasses').onclick=()=>{view.hidden=true;window.scrollTo({top:0,behavior:'smooth'});};
+  view.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{view.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('chosen',x===b));if(b.dataset.tab==='scores')scoreTab();else if(b.dataset.tab==='history')historyTab();else registerTab();});
+  view.querySelector('[data-tab="scores"]').click();
+ }
+ function scoreTab(){
+  const body=view.querySelector('#tabContent');body.innerHTML='<h3>Class Score Sheet</h3><div class="score-settings"><label>Category<select id="category">'+cats.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><label>Record title<input id="recordTitle" maxlength="100"></label><label>Highest possible score<input id="total" type="number" min="1" step="any"></label><label>Date<input id="date" type="date"></label></div>'+
+   '<label>Find a student<input id="findStudent" placeholder="Type student name"></label><p id="entered" class="hint"></p><div class="scroll"><table class="score-sheet"><thead><tr><th>#</th><th>Student name</th><th>Score</th></tr></thead><tbody id="scoreRows"></tbody></table></div><p class="hint">Leave scores blank if no score has been recorded. Empty scores are not zero.</p><div class="actions"><button id="saveAll" class="primary">Save Class Scores</button><button id="exportCsv">Export Excel (CSV)</button></div>';
+  const get=id=>body.querySelector('#'+id);
+  get('category').value=cat;get('recordTitle').value=title;get('total').value=maximum;get('date').value=date;
+  function refresh(){
+   const q=get('findStudent').value.toLowerCase();
+   get('scoreRows').innerHTML=students.filter(s=>s.name.toLowerCase().includes(q)).map(s=>'<tr><td>'+esc(students.indexOf(s)+1)+'</td><td>'+esc(s.name)+'</td><td><input type="number" step="any" min="0" data-student="'+esc(s.id)+'" aria-label="Score for '+esc(s.name)+'" placeholder="—" value="'+esc(draft[s.id]??'')+'"></td></tr>').join('')||'<tr><td colspan="3">No students found.</td></tr>';
+   body.querySelectorAll('[data-student]').forEach(x=>x.oninput=()=>{draft[x.dataset.student]=x.value;count();});count();
   }
+  function count(){get('entered').textContent=students.filter(s=>draft[s.id]!==undefined&&draft[s.id]!=='').length+' / '+students.length+' scores entered';}
+  function preload(){draft={};const matches=previous();if(matches.length){maximum=String(matches[0].total);date=matches[0].date||date;matches.forEach(r=>draft[r.studentId]=String(r.score));get('total').value=maximum;get('date').value=date;}refresh();}
+  get('findStudent').oninput=refresh;
+  get('category').onchange=e=>{cat=e.target.value;preload();};
+  get('recordTitle').onchange=e=>{title=e.target.value;preload();};
+  get('total').onchange=e=>maximum=e.target.value;
+  get('date').onchange=e=>date=e.target.value;
+  preload();
+  get('exportCsv').onclick=()=>csv(records);
+  get('saveAll').onclick=async()=>{
+    title=get('recordTitle').value.trim();maximum=get('total').value;date=get('date').value;
+    const total=Number(maximum),entered=Object.entries(draft).filter(([id,v])=>students.some(s=>s.id===id)&&v!=='');
+    if(!title||!date||!Number.isFinite(total)||total<=0||!entered.length){msg.textContent='Enter a record title, date, maximum and at least one score.';return;}
+    if(entered.length>400){msg.textContent='Save no more than 400 student scores at a time.';return;}
+    if(entered.some(([id,v])=>!Number.isFinite(Number(v))||Number(v)<0||Number(v)>total)){msg.textContent='Every score must be between 0 and '+total+'.';return;}
+    const b=get('saveAll');b.disabled=true;
+    try{const old=new Map(previous().map(r=>[r.studentId,r])),batch=writeBatch(db);
+      entered.forEach(([id,v])=>{const s=students.find(x=>x.id===id),r=old.get(id),payload={score:Number(v),total,date};if(r)batch.update(doc(db,'scores',r.id),payload);else batch.set(doc(collection(db,'scores')),{...payload,studentId:id,studentName:s.name,assignmentId:current.id,teacherId:user.uid,sectionId:current.sectionId,subjectId:current.subjectId,subjectName:current.subjectName,category:cat,title});});
+      await batch.commit();const count=entered.length;await load();msg.textContent=count+' student score(s) saved.';
+    }catch(e){msg.textContent=e.message;}finally{b.disabled=false;}
+  };
+ }
+ function historyTab(){
+  const body=view.querySelector('#tabContent');body.innerHTML='<h3>Previous Score Records</h3><p>Open each category to review, edit or delete records.</p>'+cats.map(c=>'<details class="records"><summary>'+esc(c)+' ('+records.filter(r=>r.category===c).length+')</summary>'+recordsList(records.filter(r=>r.category===c))+'</details>').join('')+'<button id="exportHistory">Export Excel (CSV)</button>';
+  function recordsList(rows){return '<div class="scroll"><table><thead><tr><th>Record</th><th>Student</th><th>Score</th><th>Actions</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+esc(r.title)+'</td><td>'+esc(r.studentName)+'</td><td>'+esc(r.score)+'/'+esc(r.total)+'</td><td><button data-edit="'+esc(r.id)+'">Edit</button><button data-delete="'+esc(r.id)+'">Delete</button></td></tr>').join('')+'</tbody></table></div>';}
+  body.querySelector('#exportHistory').onclick=()=>csv(records);
+  body.querySelectorAll('[data-edit]').forEach(b=>b.onclick=async()=>{const r=records.find(x=>x.id===b.dataset.edit),v=prompt('Correct score for '+r.studentName+' (out of '+r.total+'):',String(r.score));if(v===null)return;const score=Number(v);if(!v.trim()||!Number.isFinite(score)||score<0||score>Number(r.total)){msg.textContent='Invalid score.';return;}try{await updateDoc(doc(db,'scores',r.id),{score});r.score=score;historyTab();msg.textContent='Score corrected.';}catch(e){msg.textContent=e.message;}});
+  body.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{const r=records.find(x=>x.id===b.dataset.delete);if(!confirm('Delete '+r.title+' for '+r.studentName+'?'))return;try{await deleteDoc(doc(db,'scores',r.id));records=records.filter(x=>x.id!==r.id);historyTab();msg.textContent='Record deleted.';}catch(e){msg.textContent=e.message;}});
+ }
+ function registerTab(){
+  const body=view.querySelector('#tabContent');body.innerHTML='<h3>Register a student</h3><p>Check the masterlist first. Students only need one account for all subjects.</p>'+form('newStudent',field('name','Student full name')+field('email','Email','email')+field('password','Temporary password (12+ characters)','password'),'Create Student Account')+'<h3>Current masterlist</h3>'+students.map(s=>'<p>'+esc(s.name)+'</p>').join('');
+  bind('newStudent',async d=>{if(d.password.length<12)throw Error('Use a password with at least 12 characters.');if(students.some(s=>s.name.toLowerCase()===d.name.trim().toLowerCase()))throw Error('This name already appears in the class.');const secondary=initializeApp(firebaseConfig,'signup-'+Math.random().toString(36).slice(2));try{const newAuth=getAuth(secondary),cred=await createUserWithEmailAndPassword(newAuth,d.email.trim(),d.password);try{await put('users',cred.user.uid,{name:d.name.trim(),role:'student',sectionId:current.sectionId});}catch(e){throw Error('Login created, but profile failed. Ask administrator to register UID '+cred.user.uid);}await signOut(newAuth);}finally{await deleteApp(secondary);}await load();msg.textContent='Student created successfully.';});
+ }
 }
 async function student(){const rows=await list('scores',where('studentId','==',user.uid));app.innerHTML=header()+'<h2>My subjects</h2>'+([...new Set(rows.map(r=>r.subjectId))].map(id=>{const rs=rows.filter(r=>r.subjectId===id);return `<details><summary>${esc(rs[0].subjectName)}</summary>${cats.map(c=>`<details><summary>${c} (${rs.filter(r=>r.category===c).length})</summary>${records(rs.filter(r=>r.category===c))}</details>`).join('')}</details>`;}).join('')||'<p>No score records yet.</p>')+'<button id="export">Export my scores (CSV)</button>';logout();document.querySelector('#export').onclick=()=>csv(rows);}
 onAuthStateChanged(auth,async u=>{msg.textContent='';user=u;if(!u){app.innerHTML='<section><h2>Sign in</h2>'+form('login',field('email','Email','email')+field('password','Password','password'),'Sign in')+'</section>';bind('login',d=>signInWithEmailAndPassword(auth,d.email,d.password));return;}try{profile=(await getDoc(doc(db,'users',u.uid))).data();if(!profile)throw Error('Ask your administrator to register your account profile.');if(profile.active===false)throw Error('Account deactivated. Contact your administrator.');await ({admin,teacher,student}[profile.role])();}catch(e){app.innerHTML='<button id="logout">Log out</button>';logout();msg.textContent=e.message;}});

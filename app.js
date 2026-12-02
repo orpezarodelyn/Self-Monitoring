@@ -140,7 +140,7 @@ async function teacher(){
  function render(){
   area.innerHTML='<div class="section-heading"><div><h2>'+esc(current.sectionName)+' — '+esc(current.subjectName)+'</h2><p>'+students.length+' students in the masterlist</p></div><button id="exportScores">Export Excel (CSV)</button></div>'+
   '<div class="entry-fields"><label>Category<select id="category">'+cats.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></label><label>Activity / Record Name<input id="activity" maxlength="100"></label><label>Highest Possible Score<input id="highest" type="number" min="1" step="any"></label><label>Date<input id="date" type="date"></label></div>'+
-  '<label>Search Student<input id="findStudent" placeholder="Student name or ID"></label><p class="hint" id="entryStatus"></p><p class="sheet-help">Swipe the table sideways to see student IDs and enter scores. Student names stay visible.</p><div class="scroll spreadsheet"><table class="master-sheet"><thead><tr><th class="row-number">No.</th><th class="student-name">Student Name</th><th>Student ID</th><th>Score</th></tr></thead><tbody id="scoreRows"></tbody></table></div>'+
+  '<label>Search Student<input id="findStudent" placeholder="Student name or ID"></label><p class="hint" id="entryStatus"></p><p class="sheet-help">Tap the score box beside a student to enter their score.</p><div id="mobileScoreCards" class="mobile-score-cards" aria-label="Student score entry"></div><div class="scroll spreadsheet"><table class="master-sheet"><thead><tr><th class="row-number">No.</th><th class="student-name">Student Name</th><th>Student ID</th><th>Score</th></tr></thead><tbody id="scoreRows"></tbody></table></div>'+
   '<p class="hint">Leave a score blank if it has not been recorded. Blank is not zero.</p><div class="actions"><button id="saveAll" class="primary">Save Class Scores</button><button id="showHistory">Previous Records</button></div><div id="history"></div>';
   document.getElementById('category').value=category;document.getElementById('activity').value=activity;document.getElementById('highest').value=total;document.getElementById('date').value=date;
   document.getElementById('category').onchange=e=>{category=e.target.value;activity={Activities:'Activity 1',Quiz:'Quiz 1','Summative Test':'Summative Test 1',Exam:'Exam 1'}[category];loadExisting();document.getElementById('activity').value=activity;document.getElementById('highest').value=total;document.getElementById('date').value=date;rows();};
@@ -153,7 +153,18 @@ async function teacher(){
   document.getElementById('showHistory').onclick=()=>{const block=document.getElementById('history');if(block.innerHTML)block.innerHTML='';else showHistory(block);};
   rows();
  }
- function rows(){const q=document.getElementById('findStudent').value.toLowerCase(),filtered=students.filter(s=>(s.name+' '+(s.studentId||'')).toLowerCase().includes(q));document.getElementById('scoreRows').innerHTML=filtered.map(s=>'<tr><td class="row-number">'+(students.indexOf(s)+1)+'</td><td class="student-name">'+esc(s.name)+'</td><td>'+esc(s.studentId||'—')+'</td><td><input class="score-cell" type="number" min="0" step="any" placeholder="—" aria-label="Score for '+esc(s.name)+'" data-uid="'+esc(s.id)+'" value="'+esc(draft[s.id]??'')+'"></td></tr>').join('')||'<tr><td colspan="4">No students yet. Ask the administrator to add the section masterlist.</td></tr>';area.querySelectorAll('[data-uid]').forEach(b=>b.oninput=()=>{draft[b.dataset.uid]=b.value;count();});count();}
+ function rows(){
+ const q=document.getElementById('findStudent').value.toLowerCase();
+ const filtered=students.filter(s=>(s.name+' '+(s.studentId||'')).toLowerCase().includes(q));
+ document.getElementById('scoreRows').innerHTML=filtered.map(s=>'<tr><td class="row-number">'+(students.indexOf(s)+1)+'</td><td class="student-name">'+esc(s.name)+'</td><td>'+esc(s.studentId||'—')+'</td><td><input class="score-cell" type="number" inputmode="decimal" min="0" step="any" placeholder="—" aria-label="Score for '+esc(s.name)+'" data-uid="'+esc(s.id)+'" value="'+esc(draft[s.id]??'')+'"></td></tr>').join('')||'<tr><td colspan="4">No students yet. Ask the administrator to add the section masterlist.</td></tr>';
+ document.getElementById('mobileScoreCards').innerHTML=filtered.map(s=>'<div class="mobile-score-row"><div class="mobile-student"><strong>'+esc(s.name)+'</strong><small>Student ID: '+esc(s.studentId||'—')+'</small></div><label class="mobile-score-label">Score<input type="number" inputmode="decimal" step="any" min="0" class="mobile-score-input" data-uid="'+esc(s.id)+'" aria-label="Score for '+esc(s.name)+'" placeholder="—" value="'+esc(draft[s.id]??'')+'"></label></div>').join('')||'<p class="hint">No matching students.</p>';
+ area.querySelectorAll('[data-uid]').forEach(el=>el.oninput=()=>{
+   draft[el.dataset.uid]=el.value;
+   area.querySelectorAll('[data-uid]').forEach(peer=>{if(peer!==el&&peer.dataset.uid===el.dataset.uid)peer.value=el.value;});
+   count();
+ });
+ count();
+}
  function count(){document.getElementById('entryStatus').textContent=students.filter(s=>draft[s.id]!==undefined&&draft[s.id]!=='').length+' of '+students.length+' scores entered.';}
  async function save(){
   activity=document.getElementById('activity').value.trim();total=document.getElementById('highest').value;date=document.getElementById('date').value;

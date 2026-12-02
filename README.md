@@ -25,3 +25,11 @@ Teachers can search only assigned sections and subjects, see the section masterl
 
 ## December 2026 interface redesign
 The teacher dashboard now shows clickable class cards. Open a class to see a spreadsheet-style student masterlist, save scores in a batch, review existing scores by category, correct/delete records, register students in the assigned section, or export CSV. Student view groups scores by subject and category. No grades are computed. The code was syntax checked, but security rules and live access have not been tested end-to-end; use fictional information until they pass.
+
+## Administrator-owned section masterlists (latest update)
+1. Sign in as Administrator. Create sections and subjects, then assign teachers a subject and section.
+2. Expand **Section Masterlists (Administrator)**. Choose a section and paste student names one per line. Select **Add to Masterlist**. A name here is a roster entry; it does not create a Firebase Authentication login yet.
+3. Edit a misspelled name with **Edit**. You can remove an unlinked entry only before scores have been saved.
+4. Sign in as an assigned teacher. Search the section name, choose the subject, and see the full masterlist automatically. The spreadsheet has student rows and four category columns: Activities, Quiz, Summative Test and Exam. Set record titles and maximum scores above each column and click **Save Class Records**. Existing score records remain.
+5. To give a student access to their own scores, the administrator uses **Create login** next to that roster entry (unique email plus temporary password). The new account is linked to the existing roster entry and its scores, so teachers do not re-enter records. No final grades are calculated.
+6. **Security caution:** GitHub updates do not deploy Firestore rules. Republish the repository's current firestore.rules under Firebase Console → Firestore Database → Rules. Test with fictional accounts, including students in other sections, before using real names or grades. The new Firestore rules have not been emulator-tested and the live Firebase deployment has not been verified. Spark plan quotas apply. Student login creation is a two-stage Auth/Firestore operation; if a profile write fails, administrator reconciliation is required.

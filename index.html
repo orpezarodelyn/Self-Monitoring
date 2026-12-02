@@ -196,4 +196,21 @@ section.dashboard,.subject-card,.mobile-score-row{background:rgba(255,255,255,.9
 .loginPanel form input{display:block;width:100%;margin-top:5px}
 .loginPanel form button{margin:10px 0 0;min-width:100px}
 @media(max-width:700px){#app>.loginPanel{margin:25px auto 0;padding:19px}}
-</style><header><strong>ScoreTrack</strong> · Score monitoring</header><main><p id="notice"></p><div id="app"></div><p id="message" role="status"></p></main><script type="module" src="app.js?v=login-layout-fix-7"></script></html>
+
+/* Emergency robust login layout: never apply row flex to login. */
+html body #app > section.loginPanel{
+ display:block!important;flex:none!important;float:none!important;
+ box-sizing:border-box!important;width:min(100%,460px)!important;
+ max-width:460px!important;margin:46px auto 0!important;padding:24px!important;
+ background:rgba(255,255,255,.94)!important;
+}
+html body #app > section.loginPanel > *{
+ display:block!important;width:100%!important;max-width:100%!important;
+ flex:none!important;
+}
+html body #app .loginPanel form,
+html body #app .loginPanel form label{display:block!important;width:100%!important}
+html body #app .loginPanel form input{display:block!important;width:100%!important;min-height:42px!important}
+html body #app .loginPanel form button{display:inline-flex!important;width:auto!important;min-width:95px!important}
+@media(max-width:700px){html body #app>section.loginPanel{margin:24px auto 0!important;padding:19px!important}}
+</style><header><strong>ScoreTrack</strong> · Score monitoring</header><main><p id="notice"></p><div id="app"></div><p id="message" role="status"></p></main><script type="module" src="app.js?v=login-layout-8"></script></html>

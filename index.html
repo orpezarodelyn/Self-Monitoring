@@ -166,4 +166,24 @@ tbody tr:nth-child(even){background:#fcfdff}
  padding:8px!important;font-size:18px!important;text-align:center;
  border:1.5px solid #a6b7d0!important;border-radius:6px!important;background:#fff!important
 }
+
+/* School photo backdrop: softly blurred, half-opacity, readable overlaid UI. */
+body{position:relative;min-height:100vh;background:#f5f7fb;isolation:isolate}
+body::before{
+  content:"";position:fixed;inset:-18px;pointer-events:none;z-index:-2;
+  background-image:url("./school-background.jpg");
+  background-size:cover;background-position:center center;background-repeat:no-repeat;
+  filter:blur(9px);opacity:.5;
+}
+body::after{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+  background:rgba(255,255,255,.22);
+}
+header,main{position:relative}
+header{background:rgba(255,255,255,.96)}
+section,details{background:rgba(255,255,255,.96)}
+section.dashboard,.subject-card,.mobile-score-row{background:rgba(255,255,255,.97)}
+@media(max-width:700px){
+  body::before{background-position:43% center;filter:blur(8px)}
+}
 </style><header><strong>ScoreTrack</strong> · Score monitoring</header><main><p id="notice"></p><div id="app"></div><p id="message" role="status"></p></main><script type="module" src="app.js?v=unified-minimal-6"></script></html>
